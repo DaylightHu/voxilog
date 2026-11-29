@@ -165,20 +165,14 @@ static bool default_config_path(const char *project)
            fail("configuration path is too long");
 }
 
-static bool resolve_path(bool *use_legacy_default)
+static bool resolve_path(void)
 {
-    const char *variable = "VOXILOG_CONFIG";
-    const char *override = getenv(variable);
-    if (!override || !*override) {
-        variable = "MCMUX_CONFIG";
-        override = getenv(variable);
-    }
-    *use_legacy_default = !override || !*override;
-    if (*use_legacy_default) return default_config_path("voxilog");
+    const char *override = getenv("VOXILOG_CONFIG");
+    if (!override || !*override) return default_config_path("voxilog");
 
     size_t length = strlen(override);
-    if (length >= sizeof(config_path)) return fail("%s path is too long", variable);
-    if (!absolute_path(override)) return fail("%s must be an absolute path", variable);
+    if (length >= sizeof(config_path)) return fail("VOXILOG_CONFIG path is too long");
+    if (!absolute_path(override)) return fail("VOXILOG_CONFIG must be an absolute path");
     memcpy(config_path, override, length + 1);
     return true;
 }
@@ -304,13 +298,9 @@ static bool read_bindings(Config *next,toml_datum_t root)
     }
     return true;
 }
-static bool read_config(bool use_legacy_default)
+static bool read_config(void)
 {
     FILE *file=fopen(config_path,"rb");
-    if (!file && errno == ENOENT && use_legacy_default) {
-        if (!default_config_path("mcmux")) return false;
-        file = fopen(config_path, "rb");
-    }
     Config next; defaults(&next);
     if (!file) {
         if (errno==ENOENT) return true;
@@ -335,8 +325,7 @@ static bool read_config(bool use_legacy_default)
 bool app_config_init(void)
 {
     defaults(&current); ready=true; config_path[0]='\0'; config_error[0]='\0';
-    bool use_legacy_default;
-    return resolve_path(&use_legacy_default) && read_config(use_legacy_default);
+    return resolve_path() && read_config();
 }
 void app_input_frame(void)
 {

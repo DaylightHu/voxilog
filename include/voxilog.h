@@ -1,5 +1,5 @@
-#ifndef MCMUX_H
-#define MCMUX_H
+#ifndef VOXILOG_H
+#define VOXILOG_H
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -12,7 +12,7 @@
 
 /* Monotonic wall-clock seconds. Subtract two readings to measure elapsed time.
  * A zero reading means the clock is unavailable. */
-double mcmux_monotonic_seconds(void);
+double voxilog_monotonic_seconds(void);
 
 /* Load an MCS structure with its saved anchor placed at anchor. On failure,
  * report the error and return NULL without terminating the host process. */

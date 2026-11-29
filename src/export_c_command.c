@@ -1,5 +1,5 @@
-#include "dusty_commands.h"
-#include "mcmux.h"
+#include "voxi_commands.h"
+#include "voxilog.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -24,9 +24,9 @@ static bool publish_model(const char *temporary, const char *output)
 #endif
 }
 
-int dusty_export_c(const char *input, const char *output, const char *symbol)
+int voxi_export_c(const char *input, const char *output, const char *symbol)
 {
-    if (!symbol) symbol = "mcmux_circuit";
+    if (!symbol) symbol = "voxilog_circuit";
     size_t length = strlen(output);
     if (length < 3 || strcmp(output + length - 2, ".c") != 0) {
         fprintf(stderr, "output must end in .c\n");
@@ -107,7 +107,7 @@ static char *model_argument(char **cursor)
     return value;
 }
 
-int dusty_export_driver(const char *driver)
+int voxi_export_driver(const char *driver)
 {
     size_t length = strlen(driver);
     if (length < 3 || driver[length - 2] != '.' ||
@@ -122,7 +122,7 @@ int dusty_export_driver(const char *driver)
         return 1;
     }
 
-    static const char marker[] = "mcmux-model:";
+    static const char marker[] = "voxi-model:";
     char line[4096];
     char annotation[sizeof line];
     bool found = false;
@@ -147,7 +147,7 @@ int dusty_export_driver(const char *driver)
         }
         if (!is_model) continue;
         if (found) {
-            fprintf(stderr, "%s: expected only one // mcmux-model: declaration\n", driver);
+            fprintf(stderr, "%s: expected only one // voxi-model: declaration\n", driver);
             status = 2;
             break;
         }
@@ -167,8 +167,8 @@ int dusty_export_driver(const char *driver)
         char *input = model_argument(&cursor);
         char *output = input ? model_argument(&cursor) : NULL;
         char *symbol = output ? model_argument(&cursor) : NULL;
-        if (symbol && !*skip_space(cursor)) return dusty_export_c(input, output, symbol);
+        if (symbol && !*skip_space(cursor)) return voxi_export_c(input, output, symbol);
     }
-    fprintf(stderr, "%s: expected // mcmux-model: INPUT.mcs OUTPUT.c SYMBOL\n", driver);
+    fprintf(stderr, "%s: expected // voxi-model: INPUT.mcs OUTPUT.c SYMBOL\n", driver);
     return 2;
 }

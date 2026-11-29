@@ -28,7 +28,7 @@
 #define MAC_APP_BINARY MAC_APP "/Contents/MacOS/" VOXI_EXECUTABLE
 
 static const char *common_sources[] = {
-    "src/mcmux.c",
+    "src/voxilog.c",
     "src/world.c",
     "src/worldgen.c",
     "src/storage.c",
@@ -646,7 +646,7 @@ static bool package_mac_gui(const char *binary)
 
     if (!copy_if_newer(binary, MAC_APP_BINARY) ||
         !copy_if_newer("packaging/macos/Info.plist", MAC_APP "/Contents/Info.plist") ||
-        !copy_if_newer("packaging/macos/mcmux.icns", MAC_APP "/Contents/Resources/mcmux.icns"))
+        !copy_if_newer("packaging/macos/voxilog.icns", MAC_APP "/Contents/Resources/voxilog.icns"))
         return false;
 
     /* Drop game assets left by a previous build of the bundle. */
@@ -655,8 +655,8 @@ static bool package_mac_gui(const char *binary)
 #elif defined(_WIN32)
 static bool compile_gui_icon(Files *objects)
 {
-    const char *output = "build/windows/obj/mcmux_icon.o";
-    const char *inputs[] = {"packaging/windows/mcmux.rc", "packaging/windows/mcmux.ico"};
+    const char *output = "build/windows/obj/voxilog_icon.o";
+    const char *inputs[] = {"packaging/windows/voxilog.rc", "packaging/windows/voxilog.ico"};
     int rebuild = nob_needs_rebuild(output, inputs, NOB_ARRAY_LEN(inputs));
     if (rebuild < 0) return false;
     if (rebuild > 0) {
@@ -669,7 +669,7 @@ static bool compile_gui_icon(Files *objects)
                 return false;
             }
         }
-        const char *temporary = "build/windows/obj/mcmux_icon.tmp.o";
+        const char *temporary = "build/windows/obj/voxilog_icon.tmp.o";
         Nob_Cmd compile = {0};
         nob_cmd_append(&compile, tool, "-I", "packaging/windows", "-i", inputs[0],
                        "-O", "coff", "-o", temporary);
@@ -691,7 +691,7 @@ static bool compile_sources(const char **sources, size_t source_count,
 
 static bool build_core_library(void);
 
-static bool build_dusty(void)
+static bool build_voxi(void)
 {
     if (!supported_platform() || !ensure_build_directories()) return false;
 
@@ -715,7 +715,7 @@ static bool build_dusty(void)
                                    &raylib_objects)) goto cleanup;
     }
     files_append(&link_objects, &gui_objects);
-    files_add(&link_objects, "build/libmcmux.a");
+    files_add(&link_objects, "build/libvoxilog.a");
     files_append(&link_objects, &raylib_objects);
 #if defined(_WIN32)
     if (!compile_gui_icon(&link_objects)) goto cleanup;
@@ -914,10 +914,10 @@ static bool build_core_library(void)
         }
         files_add(&objects,object);
     }
-    int rebuild=nob_needs_rebuild("build/libmcmux.a",objects.items,objects.count);
+    int rebuild=nob_needs_rebuild("build/libvoxilog.a",objects.items,objects.count);
     if (rebuild<0) goto done;
     if (rebuild) {
-        const char *archive="build/libmcmux.a.tmp";
+        const char *archive="build/libvoxilog.a.tmp";
         if (nob_file_exists(archive) && !nob_delete_file(archive)) goto done;
         const char *ar=getenv("AR");
 #ifdef _WIN32
@@ -929,7 +929,7 @@ static bool build_core_library(void)
         nob_cmd_append(&command,ar,"rcs",archive);
         for (size_t i=0;i<objects.count;++i) nob_cmd_append(&command,objects.items[i]);
         if (!nob_cmd_run(&command)) goto done;
-        if (!nob_rename(archive,"build/libmcmux.a")) goto done;
+        if (!nob_rename(archive,"build/libvoxilog.a")) goto done;
     }
     ok=true;
 done:
@@ -1028,8 +1028,8 @@ static bool prepare_module_baseline(const char *requested)
             fingerprint *= UINT64_C(1099511628211);
         }
         const char *meta = nob_temp_sprintf(
-            "#define MCMUX_BASELINE_EXECUTOR \"%s\"\n"
-            "#define MCMUX_CURRENT_EXECUTOR \"%016llx\"\n",
+            "#define VOXILOG_BASELINE_EXECUTOR \"%s\"\n"
+            "#define VOXILOG_CURRENT_EXECUTOR \"%016llx\"\n",
             revision, (unsigned long long)fingerprint);
         if (ok) ok = nob_write_entire_file("build/module-baseline-meta.h", meta, strlen(meta));
     }
@@ -1086,7 +1086,7 @@ static bool run_benchmark(int argc, char **argv)
     if (!nob_cmd_run(&command)) return false;
     if (compare_modules && !prepare_module_baseline(baseline ? baseline : "HEAD")) return false;
     uint64_t start = nob_nanos_since_unspecified_epoch();
-    if (!build_headless_tool_flags(source, binary, false, "-DMCMUX_BENCHMARK_C")) return false;
+    if (!build_headless_tool_flags(source, binary, false, "-DVOXILOG_BENCHMARK_C")) return false;
     double seconds = (double)(nob_nanos_since_unspecified_epoch() - start)/1e9;
     nob_log(NOB_INFO, "AOT compile and link: %.3f s", seconds);
     nob_cmd_append(&command, nob_temp_sprintf("build/%s%s", binary, executable_suffix()));
@@ -1109,7 +1109,7 @@ static void print_help(const char *program)
     printf("               --compare-modules: one-command baseline/current module comparison\n");
     printf("               --baseline REF: comparison baseline (default: HEAD)\n");
     printf("  export-c     Compatibility entry for voxi export-c\n");
-    printf("  lib          Build build/libmcmux.a (no GUI dependencies)\n");
+    printf("  lib          Build build/libvoxilog.a (no GUI dependencies)\n");
     printf("  build-c FILE Build a user C program linked with the simulation core\n");
     printf("  run-c FILE   Compatibility entry for voxi run-c\n");
     printf("  clean        Remove the build directory\n");
@@ -1118,7 +1118,7 @@ static void print_help(const char *program)
 
 int main(int argc, char **argv)
 {
-    NOB_GO_REBUILD_URSELF_PLUS(argc, argv, "nob.h", "src/driver_command.c", "src/dusty_commands.h");
+    NOB_GO_REBUILD_URSELF_PLUS(argc, argv, "nob.h", "src/driver_command.c", "src/voxi_commands.h");
 
     const char *program = nob_shift(argv, argc);
     const char *command = argc > 0 ? nob_shift(argv, argc) : "build";
@@ -1137,7 +1137,7 @@ int main(int argc, char **argv)
         Nob_Cmd build = {0};
         nob_cmd_append(&build, compiler(), "-std=c11", "-O2", "-Wall", "-Wextra",
                        "-Iinclude", "-Isrc", "tools/export_c.c", "src/export_c_command.c",
-                       "build/libmcmux.a", "-o", binary);
+                       "build/libvoxilog.a", "-o", binary);
 #ifndef _WIN32
         nob_cmd_append(&build, "-lm");
 #endif
@@ -1154,20 +1154,20 @@ int main(int argc, char **argv)
             return 1;
         }
         if (!build_core_library()) return 1;
-        return dusty_driver(argv[0], compiler(), strcmp(command,"run-c")==0);
+        return voxi_driver(argv[0], compiler(), strcmp(command,"run-c")==0);
     }
     if (strcmp(command, "build") == 0) {
-        return build_dusty() ? 0 : 1;
+        return build_voxi() ? 0 : 1;
     }
     if (strcmp(command, "gui") == 0) {
-        return build_dusty() ? 0 : 1;
+        return build_voxi() ? 0 : 1;
     }
     if (strcmp(command, "run") == 0) {
         if (argc != 1) {
             nob_log(NOB_ERROR, "usage: %s run NAME", program);
             return 1;
         }
-        if (!build_dusty()) return 1;
+        if (!build_voxi()) return 1;
         Nob_Cmd run = {0};
 #if defined(__APPLE__)
         const char *binary = MAC_APP_BINARY;

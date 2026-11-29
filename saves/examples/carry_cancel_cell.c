@@ -1,6 +1,6 @@
 /*******************************************************************************************
 *
-*   mcmux example - carry-cancel cell(I made it a two-piece design to make stacking easier.)
+*   Voxilog example - carry-cancel cell(I made it a two-piece design to make stacking easier.)
 *
 *   Adds two unsigned two-bit operands using four levers. Checks the three
 *   output iron blocks after each game tick, then writes back the result.
@@ -12,9 +12,9 @@
 *
 ********************************************************************************************/
 
-#include "mcmux.h"
+#include "voxilog.h"
 
-// mcmux-model: saves/examples/carry_cancel_cell.mcs build/carry_cancel_model.c carry_cancel_model
+// voxi-model: saves/examples/carry_cancel_cell.mcs build/carry_cancel_model.c carry_cancel_model
 
 #define REFERENCE_BACKEND 1
 #define CPU_BACKEND 2
@@ -107,7 +107,7 @@ int main(void)
         .expected_sum = a + b,
     };
 
-    double start = mcmux_monotonic_seconds();
+    double start = voxilog_monotonic_seconds();
     drive_input(world, INPUT_A, 'A', a);
     drive_input(world, INPUT_B, 'B', b);
     world_expect(world, valid(world, &check), "adder output changed on the input tick");
@@ -120,7 +120,7 @@ int main(void)
     sim_advance_ticks(world, PROPAGATION_DELAY);
 
     unsigned sum = world_result(world) == RS_OK ? read_output(world) : 0;
-    double end = mcmux_monotonic_seconds();
+    double end = voxilog_monotonic_seconds();
     uint64_t elapsed_ticks = world_tick(world) - check.input_tick;
 
     if (world_result(world) == RS_OK) {

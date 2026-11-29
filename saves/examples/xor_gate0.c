@@ -1,6 +1,6 @@
 /*******************************************************************************************
 *
-*   mcmux example - XOR gate
+*   Voxilog example - XOR gate
 *
 *   Drives the example inputs, derives XOR from the resulting port signals,
 *   and verifies that the output changes exactly at game tick 8, not earlier.
@@ -11,7 +11,7 @@
 *   Example created by DaylightHu (@DaylightHu)
 *
 ********************************************************************************************/
-#include "mcmux.h"
+#include "voxilog.h"
 
 static const BlockPos INPUT_A = {37, 4, 9};
 static const BlockPos INPUT_B = {35, 4, 9};

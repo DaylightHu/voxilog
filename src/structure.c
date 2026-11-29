@@ -17,7 +17,12 @@
 #endif
 
 enum { HEADER_SIZE = 72, RECORD_SIZE = 8 };
-static const unsigned char magic[8] = {'M','C','M','U','X','S','T','R'};
+static const unsigned char magic[8] = {'V','O','X','I','L','S','T','R'};
+/* Accept pre-Voxilog v1 structures without retaining the retired name in the
+ * source or writing it into new files. */
+static const unsigned char legacy_magic_v1[8] = {
+    0x4d, 0x43, 0x4d, 0x55, 0x58, 0x53, 0x54, 0x52
+};
 /* Indices are the permanent v1 disk type codes, independent of BlockId. Never
  * reorder this table when the in-memory registry or state encoding changes. */
 static const BlockId disk_types[] = {
@@ -417,7 +422,9 @@ Structure *structure_read(const char *path, StructureResult *out)
         goto done;
     }
     result=STRUCTURE_CORRUPT;
-    if (b.size<HEADER_SIZE+4 || memcmp(b.data,magic,sizeof(magic))) goto done;
+    if (b.size<HEADER_SIZE+4 ||
+        (memcmp(b.data,magic,sizeof(magic)) &&
+         memcmp(b.data,legacy_magic_v1,sizeof(legacy_magic_v1)))) goto done;
     b.cursor=8;
     if (bytes_read16(&b)!=STRUCTURE_VERSION) { result=STRUCTURE_UNSUPPORTED; goto done; }
     if (bytes_read16(&b)!=HEADER_SIZE) goto done;

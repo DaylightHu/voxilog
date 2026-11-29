@@ -1,6 +1,6 @@
 /*******************************************************************************************
 *
-*   mcmux example - Carry-save cell
+*   Voxilog example - Carry-save cell
 *
 *   Drives three lever inputs, derives the carry-save result from the actual
 *   input-port signals, and verifies both output iron blocks change exactly at
@@ -13,9 +13,9 @@
 *
 ********************************************************************************************/
 
-#include "mcmux.h"
+#include "voxilog.h"
 
-// mcmux-model: saves/examples/carry_save_cell.mcs build/carry_save_model.c carry_save_model
+// voxi-model: saves/examples/carry_save_cell.mcs build/carry_save_model.c carry_save_model
 
 #define REFERENCE_BACKEND 1
 #define CPU_BACKEND 2
@@ -128,7 +128,7 @@ int main(void)
     bool input_b = false;
     bool input_c = true;
 
-    double start = mcmux_monotonic_seconds();
+    double start = voxilog_monotonic_seconds();
     world_set_lever_powered(world, INPUT_A, input_a);
     world_set_lever_powered(world, INPUT_B, input_b);
     world_set_lever_powered(world, INPUT_C, input_c);
@@ -157,7 +157,7 @@ int main(void)
 
     unsigned sum = world_result(world) == RS_OK ? output_power(world, SUM) > 0 : 0;
     unsigned carry = world_result(world) == RS_OK ? output_power(world, CARRY) > 0 : 0;
-    double end = mcmux_monotonic_seconds();
+    double end = voxilog_monotonic_seconds();
     uint64_t elapsed_ticks = world_tick(world) - check.input_tick;
 
     if (world_result(world) == RS_OK) {

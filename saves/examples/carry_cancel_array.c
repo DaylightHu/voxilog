@@ -1,16 +1,16 @@
 /*
- * mcmux example - 16-bit carry-cancel array driver
+ * Voxilog example - 16-bit carry-cancel array driver
  *
  * Drives A, B and Cin through the structure, checks its iron-block outputs
  * each game tick, then writes the result back into the example world.
  * The seventeenth output is Cout.
  */
 
-#include "mcmux.h"
+#include "voxilog.h"
 
 #include <errno.h>
 
-// mcmux-model: saves/examples/carry_cancel_array.mcs build/carry_cancel_array_model.c carry_cancel_array_model
+// voxi-model: saves/examples/carry_cancel_array.mcs build/carry_cancel_array_model.c carry_cancel_array_model
 
 #define REFERENCE_BACKEND 1
 #define CPU_BACKEND 2
@@ -188,7 +188,7 @@ int main(int argc, char **argv)
         .expected = a + b + cin,
         .check_default_trace = a == 255 && b == 1 && cin == 0,
     };
-    double start = mcmux_monotonic_seconds();
+    double start = voxilog_monotonic_seconds();
     drive_input(world, INPUT_A, a);
     drive_input(world, INPUT_B, b);
     world_set_lever_powered(world, CARRY_IN, cin != 0);
@@ -207,7 +207,7 @@ int main(int argc, char **argv)
     uint32_t result = read_output(world);
     world_expect(world, result == check.expected,
                  "Expected %" PRIu32 ", circuit returned %" PRIu32, check.expected, result);
-    double end = mcmux_monotonic_seconds();
+    double end = voxilog_monotonic_seconds();
     uint64_t elapsed = world_tick(world) - check.input_tick;
 
     if (world_result(world) == RS_OK) {

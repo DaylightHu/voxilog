@@ -6,7 +6,7 @@
 #define _DARWIN_C_SOURCE
 #endif
 
-#include "dusty_commands.h"
+#include "voxi_commands.h"
 #include "rs/session.h"
 
 #include <errno.h>
@@ -177,7 +177,7 @@ static bool remove_world(const char *saves, const char *name, const char *file)
 }
 #endif
 
-int dusty_delete_world(const char *save_directory, const char *name)
+int voxi_delete_world(const char *save_directory, const char *name)
 {
     if (!game_session_valid_name(name)) {
         fprintf(stderr, "Cannot delete world '%s': invalid world name\n", name);

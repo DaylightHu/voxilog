@@ -1,6 +1,6 @@
 /*******************************************************************************************
 *
-*   mcmux example - NOT gate
+*   Voxilog example - NOT gate
 *
 *   Drives the example input, derives NOT from the resulting port signal, and
 *   verifies that the output changes exactly at game tick 2, not earlier.
@@ -11,7 +11,7 @@
 *   Example created by DaylightHu (@DaylightHu)
 *
 ********************************************************************************************/
-#include "mcmux.h"
+#include "voxilog.h"
 
 static const BlockPos INPUT = {41, 4, 9};
 static const BlockPos PORT = {41, 4, 10};

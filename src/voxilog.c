@@ -1,4 +1,4 @@
-#include "mcmux.h"
+#include "voxilog.h"
 #include "region_edit_internal.h"
 #include "runtime_clock.h"
 #include "save_file.h"
@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-double mcmux_monotonic_seconds(void)
+double voxilog_monotonic_seconds(void)
 {
     return runtime_clock_now();
 }
