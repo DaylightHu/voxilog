@@ -1,4 +1,4 @@
-#include "mcmux.h"
+#include "voxilog.h"
 
 #include "blocks/block_internal.h"
 #include "runtime_clock.h"
@@ -14,7 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef MCMUX_BENCHMARK_C
+#ifdef VOXILOG_BENCHMARK_C
 #include "benchmark-models.h"
 static const SimCModel *selected_c_model;
 static const char *backend_name = "compiled C";
@@ -747,7 +747,7 @@ static void trace_write(void *context, BlockPos pos,
 
 static RsResult select_region(World *world, BlockPos min, BlockPos max, bool append)
 {
-#ifdef MCMUX_BENCHMARK_C
+#ifdef VOXILOG_BENCHMARK_C
     return append ? sim_add_c(world, min, max, selected_c_model) :
                     sim_use_c(world, min, max, selected_c_model);
 #else
@@ -778,7 +778,7 @@ static RsResult select_backend(Fixture *fixture)
 
 static bool generated_queries_ran(const World *world)
 {
-#ifdef MCMUX_BENCHMARK_C
+#ifdef VOXILOG_BENCHMARK_C
     return sim_c_active(world) && sim_stats(world).c_evaluations > 0;
 #else
     (void)world;
@@ -991,10 +991,10 @@ static void apply_options(Scenario *scenario, const Options *options)
 static bool run_scenario(const Scenario *scenario, size_t index, size_t count,
                          BenchmarkResult *result)
 {
-#ifdef MCMUX_BENCHMARK_C
-    if (index >= sizeof(mcmux_benchmark_models)/sizeof(*mcmux_benchmark_models))
+#ifdef VOXILOG_BENCHMARK_C
+    if (index >= sizeof(voxilog_benchmark_models)/sizeof(*voxilog_benchmark_models))
         return false;
-    selected_c_model = mcmux_benchmark_models[index];
+    selected_c_model = voxilog_benchmark_models[index];
 #endif
     const Config *config = &scenario->config;
     *result = (BenchmarkResult){.scenario = *scenario};
@@ -1087,7 +1087,7 @@ static void write_report(Report *report, const BenchmarkResult *results,
     const char *profile = options->mode == RUN_CUSTOM ? "custom" :
                           options->quick ? "quick" :
                           options->mode == RUN_SCENARIO ? "single" : "full";
-    report_printf(report, "# mcmux redstone benchmark\n\n");
+    report_printf(report, "# Voxilog redstone benchmark\n\n");
     report_printf(report, "One command compares the reference and CPU "
                   "backends across every selected workload.\n\n");
     report_printf(report, "| Environment | Value |\n|:--|:--|\n");
@@ -1095,8 +1095,8 @@ static void write_report(Report *report, const BenchmarkResult *results,
     report_printf(report, "| Scenarios | %zu |\n", count);
     report_printf(report, "| CPU implementation | %s |\n", backend_name);
     report_printf(report, "| CSA topology layout | `%s` |\n", layout_name(csa_layout));
-#ifdef MCMUX_BENCHMARK_C
-    report_printf(report, "| AOT generation | %.6f s |\n", mcmux_c_generation_seconds);
+#ifdef VOXILOG_BENCHMARK_C
+    report_printf(report, "| AOT generation | %.6f s |\n", voxilog_c_generation_seconds);
     report_printf(report, "| AOT compile + link | %.6f s |\n", options->c_build_seconds);
 #endif
     report_printf(report, "| Platform | `%s` |\n", platform_name());
@@ -1151,7 +1151,7 @@ static void write_report(Report *report, const BenchmarkResult *results,
     }
 
     report_printf(report, "\n## CPU backend\n\n");
-#ifdef MCMUX_BENCHMARK_C
+#ifdef VOXILOG_BENCHMARK_C
     report_printf(report, "Generated C uses the same cache and runtime as CPU queries. "
         "Preparation below is model attachment only; break-even excludes AOT generation "
         "and compilation (reported above).\n\n");
@@ -1303,7 +1303,7 @@ int main(int argc, char **argv)
             ok = fixture_build(&prototype, &fixture);
             if (ok) {
                 char symbol[64];
-                snprintf(symbol, sizeof(symbol), "mcmux_bench_%zu", i);
+                snprintf(symbol, sizeof(symbol), "voxilog_bench_%zu", i);
                 RsResult result = sim_write_c(fixture.world, fixture.min,
                                                fixture.max, out, symbol);
                 ok = result == RS_OK;
@@ -1312,10 +1312,10 @@ int main(int argc, char **argv)
             fixture_destroy(&fixture);
         }
         double seconds = runtime_clock_now() - start;
-        fputs("\nstatic const SimCModel *const mcmux_benchmark_models[] = {\n", out);
+        fputs("\nstatic const SimCModel *const voxilog_benchmark_models[] = {\n", out);
         for (size_t i = 0; i < selected_count; ++i)
-            fprintf(out, "    &mcmux_bench_%zu,\n", i);
-        fprintf(out, "};\nstatic const double mcmux_c_generation_seconds = %.9f;\n", seconds);
+            fprintf(out, "    &voxilog_bench_%zu,\n", i);
+        fprintf(out, "};\nstatic const double voxilog_c_generation_seconds = %.9f;\n", seconds);
         if (ferror(out)) ok = false;
         if (fclose(out) != 0) ok = false;
         if (!ok) (void)remove(options.emit_c_path);

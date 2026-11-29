@@ -1,6 +1,6 @@
 /*******************************************************************************************
 *
-*   mcmux example - Carry-save array driver
+*   Voxilog example - Carry-save array driver
 *
 *   Drives three unsigned 16-bit operands through vertically stacked cells.
 *   Cell 1 is the least significant bit. Every next cell is two blocks higher.
@@ -14,9 +14,9 @@
 *
 ********************************************************************************************/
 
-#include "mcmux.h"
+#include "voxilog.h"
 
-// mcmux-model: saves/examples/carry_save_array.mcs build/carry_save_array_model.c carry_save_array_model
+// voxi-model: saves/examples/carry_save_array.mcs build/carry_save_array_model.c carry_save_array_model
 
 #define REFERENCE_BACKEND 1
 #define CPU_BACKEND 2
@@ -172,7 +172,7 @@ int main(void)
         check.expected.carry[bit] = ((expected_carry >> bit) & 1u) ? CARRY_HIGH_POWER : 0;
     }
 
-    double start = mcmux_monotonic_seconds();
+    double start = voxilog_monotonic_seconds();
     drive_input(world, INPUT_A, 'A', a);
     drive_input(world, INPUT_B, 'B', b);
     drive_input(world, INPUT_C, 'C', c);
@@ -188,7 +188,7 @@ int main(void)
     uint32_t sum = output_word(output.sum), carry = output_word(output.carry);
     uint32_t total = sum + (carry << 1);
     world_expect(world, total == a + b + c, "SUM + (CARRY << 1) must equal A + B + C");
-    double end = mcmux_monotonic_seconds();
+    double end = voxilog_monotonic_seconds();
     uint64_t elapsed_ticks = world_tick(world) - check.input_tick;
 
     if (world_result(world) == RS_OK) {

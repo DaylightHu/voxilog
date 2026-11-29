@@ -1,6 +1,6 @@
-#include "mcmux.h"
+#include "voxilog.h"
 
-#ifdef MCMUX_BENCHMARK_C
+#ifdef VOXILOG_BENCHMARK_C
 #include "module-baseline-meta.h"
 static bool baseline_run;
 extern RsResult baseline_sim_use_c(World *, BlockPos, BlockPos, const SimCModel *);
@@ -31,7 +31,7 @@ static bool comparison_c_active(const World *w)
 #define main scaling_main_unused
 #include "redstone_scaling.c"
 #undef main
-#ifdef MCMUX_BENCHMARK_C
+#ifdef VOXILOG_BENCHMARK_C
 #undef sim_use_c
 #undef sim_add_c
 #undef sim_add_cpu_instance
@@ -69,14 +69,14 @@ static bool emit_comparison_models(const char *path, Scenario *cases)
         ok = fixture_build(&config, &fixture);
         if (ok) {
             char symbol[64];
-            snprintf(symbol, sizeof(symbol), "mcmux_bench_%zu", i);
+            snprintf(symbol, sizeof(symbol), "voxilog_bench_%zu", i);
             ok = sim_write_c(fixture.world, fixture.min, fixture.max, out, symbol) == RS_OK;
         }
         fixture_destroy(&fixture);
     }
-    fputs("\nstatic const SimCModel *const mcmux_benchmark_models[] = {\n", out);
-    for (size_t i = 0; i < MODULE_CASES; ++i) fprintf(out, " &mcmux_bench_%zu,\n", i);
-    fprintf(out, "};\nstatic const double mcmux_c_generation_seconds = %.9f;\n",
+    fputs("\nstatic const SimCModel *const voxilog_benchmark_models[] = {\n", out);
+    for (size_t i = 0; i < MODULE_CASES; ++i) fprintf(out, " &voxilog_bench_%zu,\n", i);
+    fprintf(out, "};\nstatic const double voxilog_c_generation_seconds = %.9f;\n",
             runtime_clock_now() - start);
     if (ferror(out)) ok = false;
     if (fclose(out)) ok = false;
@@ -84,12 +84,12 @@ static bool emit_comparison_models(const char *path, Scenario *cases)
     return ok;
 }
 
-#ifdef MCMUX_BENCHMARK_C
+#ifdef VOXILOG_BENCHMARK_C
 static bool comparison_case(const Scenario *scenario, size_t index,
                             BenchmarkResult *result, double *baseline_prepare)
 {
     const Config *config = &scenario->config;
-    selected_c_model = mcmux_benchmark_models[index];
+    selected_c_model = voxilog_benchmark_models[index];
     csa_layout = comparison_layout(index);
     *result = (BenchmarkResult){.scenario = *scenario};
     if (config->verify) {
@@ -132,9 +132,9 @@ static bool comparison_case(const Scenario *scenario, size_t index,
 static void comparison_report(Report *report, const Options *options,
                                const BenchmarkResult *results, double setup[][31])
 {
-    report_printf(report,"# mcmux module executor comparison\n\n");
+    report_printf(report,"# Voxilog module executor comparison\n\n");
     report_printf(report,"Baseline executor: `%s`. Current: working tree (source fingerprint `%s`).\n\n",
-                  MCMUX_BASELINE_EXECUTOR,MCMUX_CURRENT_EXECUTOR);
+                  VOXILOG_BASELINE_EXECUTOR,VOXILOG_CURRENT_EXECUTOR);
     report_printf(report,"Both executors use the same current common runtime, generated queries and inputs. "
                   "Timed pairs alternate baseline/current order. Native reference checks are untimed.\n\n");
     report_printf(report,"Platform: `%s`. Compiler: `%s`. Correctness: **%s**.\n\n",
@@ -147,7 +147,7 @@ static void comparison_report(Report *report, const Options *options,
                   options->verify?"PASS (both versions)":"SKIPPED");
     report_printf(report,"AOT generation: %.6f s. Compile/link (both executors): %.6f s. "
                   "Preparation is reported separately from execution.\n\n",
-                  mcmux_c_generation_seconds,options->c_build_seconds);
+                  voxilog_c_generation_seconds,options->c_build_seconds);
     report_printf(report,"| Scenario | Layout | Modules | Game ticks | Baseline C | Current C | Time change | Baseline setup | Current setup |\n"
                   "|:--|:--|--:|--:|--:|--:|:--|--:|--:|\n");
     for(size_t i=0;i<MODULE_CASES;++i) {
@@ -189,19 +189,19 @@ static void comparison_report(Report *report, const Options *options,
             r->reference_seconds,r->cpu_seconds,r->paired_speedup,median_copy(setup[i],c->rounds),r->prepare_seconds);
     }
     report_printf(report,"COMPARISON_SUITE baseline_executor=%s current_source=%s scenarios=%u verify=%s\n```\n",
-                  MCMUX_BASELINE_EXECUTOR,MCMUX_CURRENT_EXECUTOR,MODULE_CASES,options->verify?"yes":"no");
+                  VOXILOG_BASELINE_EXECUTOR,VOXILOG_CURRENT_EXECUTOR,MODULE_CASES,options->verify?"yes":"no");
 }
 #endif
 
 int main(int argc, char **argv)
 {
-#ifdef MCMUX_BENCHMARK_C
+#ifdef VOXILOG_BENCHMARK_C
     bool explicit_output=false;
 #endif
     for(int i=1;i<argc;++i) {
         if(!strcmp(argv[i],"--help") || !strcmp(argv[i],"-h")) {comparison_help();return 0;}
         if(!strcmp(argv[i],"--list-scenarios")) {list_scenarios();puts("  shared-csa-4096 (shared, random,4096 modules,128 gt)");return 0;}
-#ifdef MCMUX_BENCHMARK_C
+#ifdef VOXILOG_BENCHMARK_C
         if(!strcmp(argv[i],"--output")) explicit_output=true;
 #endif
     }
@@ -216,7 +216,7 @@ int main(int argc, char **argv)
         {CELL_CSA,PATTERN_RANDOM,4096,1,128,8,options.rounds_override?options.rounds_override:options.quick?3:7,options.seed,options.verify}};
     for(size_t i=0;i<MODULE_CASES;++i) if(!validate_config(&cases[i].config)) return 2;
     if(options.emit_c_path) return emit_comparison_models(options.emit_c_path,cases)?0:1;
-#ifdef MCMUX_BENCHMARK_C
+#ifdef VOXILOG_BENCHMARK_C
     BenchmarkResult results[MODULE_CASES];double setup[MODULE_CASES][31]={{0}};
     for(size_t i=0;i<MODULE_CASES;++i) if(!comparison_case(&cases[i],i,&results[i],setup[i])) return 1;
     char path[256];const char *output=options.output_path;FILE *copy=NULL;

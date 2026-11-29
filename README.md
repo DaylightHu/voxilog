@@ -14,8 +14,8 @@ Run from the repository root.
 | `voxi load NAME` | Open a world in 3D. Try `voxi load examples`. |
 | `voxi delete NAME` | Permanently delete `saves/NAME/` and its contents. |
 | `voxi run-c DRIVER.c` | Compile and run a C source file inside the repository. |
-| `voxi export-c DRIVER.c` | Export using the paths and model name in the driver's `// mcmux-model:` line. |
-| `voxi export-c INPUT.mcs OUTPUT.c [SYMBOL]` | Export the structure at `INPUT.mcs` to `OUTPUT.c`. The model name `SYMBOL` defaults to `mcmux_circuit`. |
+| `voxi export-c DRIVER.c` | Export using the paths and model name in the driver's `// voxi-model:` line. |
+| `voxi export-c INPUT.mcs OUTPUT.c [SYMBOL]` | Export the structure at `INPUT.mcs` to `OUTPUT.c`. The model name `SYMBOL` defaults to `voxilog_circuit`. |
 | `voxi --help` | Show command usage. |
 
 Quote world names with spaces, as in `voxi create "Timing Lab"`.

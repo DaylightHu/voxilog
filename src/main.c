@@ -3,7 +3,7 @@
 #endif
 
 #include "frontend/gui.h"
-#include "dusty_commands.h"
+#include "voxi_commands.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -37,7 +37,7 @@ static bool configure_mac_bundle(void)
     if (!user_home || !*user_home) return false;
     char data_directory[PATH_MAX];
     int size = snprintf(data_directory, sizeof(data_directory),
-                        "%s/Library/Application Support/mcmux", user_home);
+                        "%s/Library/Application Support/voxilog", user_home);
     return size > 0 && (size_t)size < sizeof(data_directory) &&
            MakeDirectory(data_directory) == 0 && ChangeDirectory(data_directory);
 }
@@ -147,11 +147,11 @@ int main(int argc, char **argv)
     }
 
     if (argc == 3 && !strcmp(argv[1], "run-c"))
-        return dusty_driver(argv[2], NULL, true);
+        return voxi_driver(argv[2], NULL, true);
     if (!strcmp(argv[1], "export-c")) {
-        if (argc == 3) return dusty_export_driver(argv[2]);
+        if (argc == 3) return voxi_export_driver(argv[2]);
         if (argc == 4 || argc == 5)
-            return dusty_export_c(argv[2], argv[3], argc == 5 ? argv[4] : NULL);
+            return voxi_export_c(argv[2], argv[3], argc == 5 ? argv[4] : NULL);
         print_usage(stderr);
         return 2;
     }
@@ -179,7 +179,7 @@ int main(int argc, char **argv)
     if (list) return list_worlds();
 
     const char *name = argv[2];
-    if (deleting) return dusty_delete_world(save_directory, name);
+    if (deleting) return voxi_delete_world(save_directory, name);
     char path[GAME_SESSION_PATH_CAPACITY];
     GameSessionResult result = game_session_make_path(save_directory, name, path);
     if (result != GAME_SESSION_OK) return world_error(create ? "create" : "load", name, result);
