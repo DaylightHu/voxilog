@@ -96,6 +96,22 @@ placement_offset = 'G'
 placement_rotation = 'H'
 ```
 
+## Free camera
+
+Press `\` in the world view to fly from your current viewpoint. Press it again
+to return to the original position and facing. Free camera uses the existing
+movement controls and aims at blocks from the camera's crosshair. Set
+`freecamera_allow_placement` to `false` to disable right-click block placement
+and its preview while flying in free camera.
+
+```toml
+[world]
+freecamera_allow_placement = true
+
+[keys.world]
+freecamera = '\'
+```
+
 ## C API reference
 
 [English](https://daylighthu.github.io/voxilog/api-en.html) ·

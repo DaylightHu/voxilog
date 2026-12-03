@@ -4,7 +4,7 @@
 #include <stdbool.h>
 
 typedef struct {
-    bool vsync;
+    bool vsync, freecamera_allow_placement;
     int fps_limit, msaa_samples, stream_radius;
     float fov, mouse_sensitivity, move_speed;
     char resource_pack[4096];
