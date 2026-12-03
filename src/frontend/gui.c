@@ -1125,14 +1125,22 @@ static void draw_selection(GuiApp *app)
     }
 }
 
+static void draw_world_hud_line(const char *text, int y)
+{
+    const int x = 15, size = 18, padding_x = 4, padding_y = 2;
+    DrawRectangle(x - padding_x, y - padding_y,
+                  ui_text_width(text, size) + 2*padding_x, size + 2*padding_y,
+                  (Color){0, 0, 0, 144});
+    ui_text_draw(text, x, y, size, WHITE);
+}
+
 static void draw_redstone_hud(const World *world, VoxelHit hit)
 {
     if (!hit.hit) return;
     BlockState state = world_get(world, hit.pos);
     if (state.id != BLOCK_REDSTONE_WIRE) return;
-    ui_text_draw(TextFormat("Redstone power: %u / 15",
-                 (unsigned)state.data.wire.power),
-                 15, 87, 18, DARKBLUE);
+    draw_world_hud_line(TextFormat("Redstone power: %u / 15",
+                        (unsigned)state.data.wire.power), 87);
 }
 
 static void draw_world(GuiApp *app, VoxelHit hit)
@@ -1160,29 +1168,25 @@ static void draw_world(GuiApp *app, VoxelHit hit)
         DrawLine(cx - 6, cy, cx + 6, cy, BLACK);
         DrawLine(cx, cy - 6, cx, cy + 6, BLACK);
     }
-    ui_text_draw(TextFormat("Position: (%.2f, %.2f, %.2f)",
-             app->camera.position.x,
-             app->camera.position.y,
-             app->camera.position.z),
-             15, 15, 18, DARKBLUE);
+    draw_world_hud_line(TextFormat("Position: (%.2f, %.2f, %.2f)",
+                        app->camera.position.x, app->camera.position.y,
+                        app->camera.position.z), 15);
     if (!app->freecamera) {
         if (hit.hit) {
-            ui_text_draw(TextFormat("Target: (%d, %d, %d)",
-                     hit.pos.x, hit.pos.y, hit.pos.z),
-                     15, 39, 18, DARKBLUE);
+            draw_world_hud_line(TextFormat("Target: (%d, %d, %d)",
+                                hit.pos.x, hit.pos.y, hit.pos.z), 39);
         } else {
-            ui_text_draw("Target: none", 15, 39, 18, DARKBLUE);
+            draw_world_hud_line("Target: none", 39);
         }
     }
-    ui_text_draw(TextFormat("Facing: %s", horizontal_direction_name(
-                 camera_horizontal_direction(&app->camera))),
-             15, 63, 18, DARKBLUE);
+    draw_world_hud_line(TextFormat("Facing: %s", horizontal_direction_name(
+                        camera_horizontal_direction(&app->camera))), 63);
     const World *world = game_session_world_const(app->session);
     draw_redstone_hud(world, hit);
-    ui_text_draw(sim_is_frozen(world) ? "FROZEN" : "RUNNING", 15, 111, 18, DARKBLUE);
+    draw_world_hud_line(sim_is_frozen(world) ? "FROZEN" : "RUNNING", 111);
     if (app->freecamera)
-        ui_text_draw(app_config_current()->freecamera_allow_placement ?
-                     "FREE CAMERA" : "FREE CAMERA (player inputs off)", 15, 135, 18, DARKBLUE);
+        draw_world_hud_line(app_config_current()->freecamera_allow_placement ?
+                            "FREE CAMERA" : "FREE CAMERA (player inputs off)", 135);
     else
         hotbar_draw(&app->hotbar, &app->inventory);
 }
