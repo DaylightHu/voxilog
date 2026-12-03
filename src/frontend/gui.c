@@ -81,6 +81,8 @@ typedef struct {
     GameSession *session;
     WorldRenderer *world_renderer;
     Camera3D camera;
+    Camera3D camera_before_freecamera;
+    bool freecamera;
     GuiScreen screen;
     GuiScreen screen_before_error;
     char message[MESSAGE_CAPACITY];
@@ -357,7 +359,7 @@ static bool flexible_placement_held(BlockId selected)
 }
 
 static void apply_edit(GuiApp *app, VoxelHit hit, BlockId selected, bool place,
-                       Direction facing)
+                       const Camera3D *camera)
 {
     if (!hit.hit) return;
     if (place && selected == BLOCK_AIR) {
@@ -377,8 +379,9 @@ static void apply_edit(GuiApp *app, VoxelHit hit, BlockId selected, bool place,
             if (flexible) add_chat_message(app, app->message, true);
             return;
         }
+        Direction facing = camera_horizontal_direction(camera);
         PlacementTarget plan = flexible_placement_target(hit, selected, facing,
-            camera_direction(&app->camera), app_input_world("placement_offset",true),
+            camera_direction(camera), app_input_world("placement_offset",true),
             app_input_world("placement_rotation",true));
         if (!plan.valid) {
             snprintf(app->message, sizeof(app->message),
@@ -538,6 +541,42 @@ static void constrain_camera(GuiApp *app, const World *world)
     app->camera.position.z = z;
 }
 
+static void update_camera(GuiApp *app, const AppSettings *settings)
+{
+    if (app_input_world("freecamera",false)) {
+        if (app->freecamera) app->camera=app->camera_before_freecamera;
+        else app->camera_before_freecamera=app->camera;
+        app->freecamera=!app->freecamera;
+        return;
+    }
+
+    float step=settings->move_speed*GetFrameTime();
+    Vector2 mouse=GetMouseDelta();
+    Vector3 movement={
+        (app_input_world("forward",true)-app_input_world("backward",true))*step,
+        (app_input_world("right",true)-app_input_world("left",true))*step,
+        (app_input_world("up",true)-app_input_world("down",true))*step*(5.0f/5.4f)
+    };
+    float turn=0.03f*GetFrameTime();
+    Vector3 rotation={
+        (mouse.x*settings->mouse_sensitivity +
+         (app_input_world("look_right",true)-app_input_world("look_left",true))*turn)*RAD2DEG,
+        (mouse.y*settings->mouse_sensitivity +
+         (app_input_world("look_down",true)-app_input_world("look_up",true))*turn)*RAD2DEG,
+        -app_input_world("roll_left",true)*turn*RAD2DEG
+    };
+    if (IsGamepadAvailable(0)) {
+        rotation.x+=GetGamepadAxisMovement(0,GAMEPAD_AXIS_RIGHT_X)*2*settings->mouse_sensitivity*RAD2DEG;
+        rotation.y+=GetGamepadAxisMovement(0,GAMEPAD_AXIS_RIGHT_Y)*2*settings->mouse_sensitivity*RAD2DEG;
+        float x=GetGamepadAxisMovement(0,GAMEPAD_AXIS_LEFT_X), y=GetGamepadAxisMovement(0,GAMEPAD_AXIS_LEFT_Y);
+        if (x<=-0.25f) movement.y-=step;
+        if (x>=0.25f) movement.y+=step;
+        if (y<=-0.25f) movement.x+=step;
+        if (y>=0.25f) movement.x-=step;
+    }
+    UpdateCameraPro(&app->camera,movement,rotation,0.0f);
+}
+
 static VoxelHit update_world(GuiApp *app)
 {
     VoxelHit hit = {0};
@@ -567,57 +606,42 @@ static VoxelHit update_world(GuiApp *app)
 
     hotbar_update(&app->hotbar);
     const AppSettings *settings=app_config_current();
-    float step=settings->move_speed*GetFrameTime();
-    Vector2 mouse=GetMouseDelta();
-    Vector3 movement={
-        (app_input_world("forward",true)-app_input_world("backward",true))*step,
-        (app_input_world("right",true)-app_input_world("left",true))*step,
-        (app_input_world("up",true)-app_input_world("down",true))*step*(5.0f/5.4f)
-    };
-    float turn=0.03f*GetFrameTime();
-    Vector3 rotation={
-        (mouse.x*settings->mouse_sensitivity +
-         (app_input_world("look_right",true)-app_input_world("look_left",true))*turn)*RAD2DEG,
-        (mouse.y*settings->mouse_sensitivity +
-         (app_input_world("look_down",true)-app_input_world("look_up",true))*turn)*RAD2DEG,
-        -app_input_world("roll_left",true)*turn*RAD2DEG
-    };
-    if (IsGamepadAvailable(0)) {
-        rotation.x+=GetGamepadAxisMovement(0,GAMEPAD_AXIS_RIGHT_X)*2*settings->mouse_sensitivity*RAD2DEG;
-        rotation.y+=GetGamepadAxisMovement(0,GAMEPAD_AXIS_RIGHT_Y)*2*settings->mouse_sensitivity*RAD2DEG;
-        float x=GetGamepadAxisMovement(0,GAMEPAD_AXIS_LEFT_X), y=GetGamepadAxisMovement(0,GAMEPAD_AXIS_LEFT_Y);
-        if (x<=-0.25f) movement.y-=step;
-        if (x>=0.25f) movement.y+=step;
-        if (y<=-0.25f) movement.x+=step;
-        if (y>=0.25f) movement.x-=step;
-    }
-    UpdateCameraPro(&app->camera,movement,rotation,0.0f);
+    update_camera(app,settings);
 
     World *world = game_session_world(app->session);
     constrain_camera(app, world);
 
-    Ray ray = GetScreenToWorldRayEx(
-        (Vector2){GetScreenWidth()*0.5f, GetScreenHeight()*0.5f}, app->camera,
-        GetScreenWidth(), GetScreenHeight());
     double camera_x = floor((double)app->camera.position.x + 0.5);
     double camera_z = floor((double)app->camera.position.z + 0.5);
     if (!isfinite(camera_x) || !isfinite(camera_z) || camera_x < (double)INT32_MIN+16 ||
         camera_x > (double)INT32_MAX-16 || camera_z < (double)INT32_MIN+16 || camera_z > (double)INT32_MAX-16 ||
-        world_stream(world,(BlockPos){(int)camera_x,0,(int)camera_z},app_config_current()->stream_radius) != RS_OK) {
+        world_stream(world,(BlockPos){(int)camera_x,0,(int)camera_z},settings->stream_radius) != RS_OK) {
         snprintf(app->message,sizeof(app->message),"Cannot stream world chunks");
         app->fatal_error = true; app->running = false;
         return hit;
     }
+
+    bool attack = IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+    bool use = IsMouseButtonPressed(MOUSE_BUTTON_RIGHT);
+    bool pick = IsMouseButtonPressed(MOUSE_BUTTON_MIDDLE);
+    if (app->freecamera &&
+        (!settings->freecamera_allow_placement || !(attack || use || pick)))
+        return hit;
+
+    /* While flying, keep the player's reach and placement facing at the saved viewpoint. */
+    const Camera3D *interaction_camera = app->freecamera ?
+        &app->camera_before_freecamera : &app->camera;
+    int width = GetScreenWidth(), height = GetScreenHeight();
+    Ray ray = GetScreenToWorldRayEx((Vector2){width*0.5f, height*0.5f},
+                                    *interaction_camera, width, height);
     hit = voxel_pick(world,
         (PickVec3){ray.position.x, ray.position.y, ray.position.z},
         (PickVec3){ray.direction.x, ray.direction.y, ray.direction.z}, 6.0f);
     BlockId selected = hotbar_selected_block(&app->hotbar);
-    Direction facing = camera_horizontal_direction(&app->camera);
     InventorySlot held = hotbar_selected(&app->hotbar);
     if (held.kind == INVENTORY_TOOL && held.tool == TOOL_WOODEN_AXE) {
         for (unsigned point = 1; point <= 2; ++point) {
-            int button = point == 1 ? MOUSE_BUTTON_LEFT : MOUSE_BUTTON_RIGHT;
-            if (!IsMouseButtonPressed(button)) continue;
+            if (!(point == 1 ? attack : use)) continue;
             RsResult result = RS_INVALID_ARGUMENT;
             if (hit.hit) {
                 EditCommand edit = {.kind = point == 1 ? EDIT_POS1 : EDIT_POS2,
@@ -629,15 +653,14 @@ static VoxelHit update_world(GuiApp *app)
             add_chat_message(app, app->message, result != RS_OK);
         }
     } else {
-        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
-            apply_edit(app, hit, selected, false, facing);
-        if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
+        if (attack) apply_edit(app, hit, selected, false, interaction_camera);
+        if (use) {
             bool shift = IsKeyDown(KEY_LEFT_SHIFT) ||
                          IsKeyDown(KEY_RIGHT_SHIFT);
             BlockId target = hit.hit ? (BlockId)world_get(world, hit.pos).id :
                                       BLOCK_AIR;
             if (flexible_placement_held(selected)) {
-                apply_edit(app, hit, selected, true, facing);
+                apply_edit(app, hit, selected, true, interaction_camera);
             } else if (hit.hit && !shift &&
                 target == BLOCK_BARREL) {
                 open_barrel(app, hit.pos);
@@ -695,11 +718,11 @@ static VoxelHit update_world(GuiApp *app)
                 if (hotbar_selected(&app->hotbar).kind == INVENTORY_ITEM)
                     snprintf(app->message, sizeof(app->message),
                              "Open a hopper, dropper or barrel to store items");
-                else apply_edit(app, hit, selected, true, facing);
+                else apply_edit(app, hit, selected, true, interaction_camera);
             }
         }
     }
-    if (IsMouseButtonPressed(MOUSE_BUTTON_MIDDLE) && hit.hit) {
+    if (pick && hit.hit) {
         BlockId picked = pickable_block(
             (BlockId)world_get(world, hit.pos).id);
         if (picked != BLOCK_AIR &&
@@ -713,7 +736,7 @@ static VoxelHit update_world(GuiApp *app)
         }
     }
 
-    return hit;
+    return app->freecamera ? (VoxelHit){0} : hit;
 }
 
 static void update_inventory(GuiApp *app)
@@ -1131,7 +1154,7 @@ static void draw_world(GuiApp *app, VoxelHit hit)
     if (app->world_msaa.id)
         world_msaa_resolve(&app->world_msaa, app->gui_target.id);
 
-    if (app->screen == GUI_WORLD) {
+    if (app->screen == GUI_WORLD && !app->freecamera) {
         int cx = GetScreenWidth()/2;
         int cy = GetScreenHeight()/2;
         DrawLine(cx - 6, cy, cx + 6, cy, BLACK);
@@ -1142,12 +1165,14 @@ static void draw_world(GuiApp *app, VoxelHit hit)
              app->camera.position.y,
              app->camera.position.z),
              15, 15, 18, DARKBLUE);
-    if (hit.hit) {
-        ui_text_draw(TextFormat("Target: (%d, %d, %d)",
-                 hit.pos.x, hit.pos.y, hit.pos.z),
-                 15, 39, 18, DARKBLUE);
-    } else {
-        ui_text_draw("Target: none", 15, 39, 18, DARKBLUE);
+    if (!app->freecamera) {
+        if (hit.hit) {
+            ui_text_draw(TextFormat("Target: (%d, %d, %d)",
+                     hit.pos.x, hit.pos.y, hit.pos.z),
+                     15, 39, 18, DARKBLUE);
+        } else {
+            ui_text_draw("Target: none", 15, 39, 18, DARKBLUE);
+        }
     }
     ui_text_draw(TextFormat("Facing: %s", horizontal_direction_name(
                  camera_horizontal_direction(&app->camera))),
@@ -1155,7 +1180,11 @@ static void draw_world(GuiApp *app, VoxelHit hit)
     const World *world = game_session_world_const(app->session);
     draw_redstone_hud(world, hit);
     ui_text_draw(sim_is_frozen(world) ? "FROZEN" : "RUNNING", 15, 111, 18, DARKBLUE);
-    hotbar_draw(&app->hotbar, &app->inventory);
+    if (app->freecamera)
+        ui_text_draw(app_config_current()->freecamera_allow_placement ?
+                     "FREE CAMERA" : "FREE CAMERA (player inputs off)", 15, 135, 18, DARKBLUE);
+    else
+        hotbar_draw(&app->hotbar, &app->inventory);
 }
 
 /* Return wrapped ranges so resizing also reflows messages already in history. */

@@ -96,6 +96,22 @@ placement_offset = 'G'
 placement_rotation = 'H'
 ```
 
+## Free camera
+
+Press `\` in the world view to fly from your current viewpoint. Press it again
+to return to the original position and facing. The crosshair and hotbar are
+hidden while flying. With `freecamera_allow_placement = true`, left, right and
+middle clicks use the player's original position and facing, within normal
+block reach. Set it to `false` to disable these clicks while flying.
+
+```toml
+[world]
+freecamera_allow_placement = true
+
+[keys.world]
+freecamera = '\'
+```
+
 ## C API reference
 
 [English](https://daylighthu.github.io/voxilog/api-en.html) ·

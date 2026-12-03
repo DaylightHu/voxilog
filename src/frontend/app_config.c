@@ -16,7 +16,7 @@ enum { CTRL=1, SHIFT=2, ALT=4, SUPER=8, KEY_COUNT=512,
 static const char *actions[] = {
     "forward", "backward", "left", "right", "up", "down", "inventory", "pause",
     "command", "look_left", "look_right", "look_up", "look_down", "roll_left",
-    "placement_offset", "placement_rotation",
+    "placement_offset", "placement_rotation", "freecamera",
     "slot_1", "slot_2", "slot_3", "slot_4", "slot_5", "slot_6", "slot_7",
     "slot_8", "slot_9"
 };
@@ -52,7 +52,7 @@ static int named_key(const char *name)
         {"Left",KEY_LEFT},{"Right",KEY_RIGHT},{"Up",KEY_UP},{"Down",KEY_DOWN},
         {"Home",KEY_HOME},{"End",KEY_END},{"PageUp",KEY_PAGE_UP},{"PageDown",KEY_PAGE_DOWN},
         {"Escape",KEY_ESCAPE},{"Esc",KEY_ESCAPE},{"Enter",KEY_ENTER},{"Tab",KEY_TAB},
-        {"Backspace",KEY_BACKSPACE},{"Delete",KEY_DELETE},{"Space",KEY_SPACE},
+        {"Backspace",KEY_BACKSPACE},{"Backslash",KEY_BACKSLASH},{"Delete",KEY_DELETE},{"Space",KEY_SPACE},
         {"LeftShift",KEY_LEFT_SHIFT},{"RightShift",KEY_RIGHT_SHIFT}
     };
     for (size_t i=0;i<sizeof(keys)/sizeof(keys[0]);++i) if (equal_ci(name,keys[i].name)) return keys[i].key;
@@ -94,6 +94,12 @@ static bool parse_trigger(const char *text,Trigger *out)
     }
     return false;
 }
+static int physical_key(const Trigger *trigger)
+{
+    if (trigger->key) return trigger->key;
+    int c=trigger->character;
+    return c && (isalnum(c) || strchr("[];',./`-=\\",c)) ? toupper(c) : 0;
+}
 static bool add_binding(Config *config,const char *name,const char *text)
 {
     int action=action_index(name);
@@ -105,14 +111,22 @@ static bool add_binding(Config *config,const char *name,const char *text)
     bool continuous=(!strcmp(name,"forward") || !strcmp(name,"backward") || !strcmp(name,"left") || !strcmp(name,"right") ||
          !strcmp(name,"up") || !strcmp(name,"down") || !strncmp(name,"look_",5) || !strcmp(name,"roll_left") ||
          !strncmp(name,"placement_",10));
-    if (continuous && trigger.character && !isalnum(trigger.character) && !strchr("[];',./`-=\\",trigger.character))
+    if (continuous && !physical_key(&trigger))
         return fail("keys.world.%s: held actions need a letter, digit, unshifted key or named key",name);
+    if (!strcmp(name,"freecamera")) {
+        /* A toggle needs a key edge; the text queue also receives key repeats. */
+        trigger.key=physical_key(&trigger);
+        if (!trigger.key)
+            return fail("keys.world.%s: use a letter, digit, unshifted key or named key",name);
+        trigger.character=0;
+    }
     config->bindings[config->count++]=(Binding){.action=(size_t)action,.trigger=trigger};
     return true;
 }
 static void defaults(Config *config)
 {
-    *config=(Config){.settings={.vsync=true,.fps_limit=60,.msaa_samples=4,.fov=65,
+    *config=(Config){.settings={.vsync=true,.freecamera_allow_placement=true,
+        .fps_limit=60,.msaa_samples=4,.fov=65,
         .stream_radius=5,.mouse_sensitivity=0.003f,.move_speed=5.4f}};
     static const struct { const char *action,*trigger; } world[] = {
         {"forward","w"},{"backward","s"},{"left","a"},{"right","d"},
@@ -120,7 +134,7 @@ static void defaults(Config *config)
         {"inventory","e"},{"pause","Escape"},{"command","/"},
         {"look_left","Left"},{"look_right","Right"},{"look_up","Up"},
         {"look_down","Down"},{"roll_left","q"},
-        {"placement_offset","g"},{"placement_rotation","h"},
+        {"placement_offset","g"},{"placement_rotation","h"},{"freecamera","\\"},
         {"slot_1","1"},{"slot_2","2"},{"slot_3","3"},{"slot_4","4"},{"slot_5","5"},
         {"slot_6","6"},{"slot_7","7"},{"slot_8","8"},{"slot_9","9"}
     };
@@ -212,7 +226,7 @@ static bool read_settings(Config *next,toml_datum_t root)
     static const struct { const char *table,*allowed; } fields[] = {
         {"window"," vsync  fps_limit  msaa_samples  fov "},
         {"input"," mouse_sensitivity  move_speed  scroll_lines "},
-        {"world"," stream_radius "},
+        {"world"," stream_radius  freecamera_allow_placement "},
         {"assets"," resource_pack "}
     };
     for (size_t i=0;i<sizeof(fields)/sizeof(fields[0]);++i)
@@ -235,6 +249,12 @@ static bool read_settings(Config *next,toml_datum_t root)
         if (v.type!=TOML_BOOLEAN) return config_value_error("window.vsync",v,"expected true or false");
         s->vsync=v.u.boolean;
     }
+    v=toml_seek(root,"world.freecamera_allow_placement");
+    if (v.type!=TOML_UNKNOWN) {
+        if (v.type!=TOML_BOOLEAN)
+            return config_value_error("world.freecamera_allow_placement",v,"expected true or false");
+        s->freecamera_allow_placement=v.u.boolean;
+    }
     v = toml_seek(root, "assets.resource_pack");
     if (v.type != TOML_UNKNOWN) {
         if (!binding_string(v) || (size_t)v.u.str.len >= sizeof(s->resource_pack) ||
@@ -244,6 +264,11 @@ static bool read_settings(Config *next,toml_datum_t root)
         memcpy(s->resource_pack, v.u.s, (size_t)v.u.str.len + 1);
     }
     return true;
+}
+static bool same_key(const Trigger *a,const Trigger *b)
+{
+    int key=physical_key(a);
+    return key && key==physical_key(b) && a->mods==b->mods;
 }
 static bool read_bindings(Config *next,toml_datum_t root)
 {
@@ -281,15 +306,31 @@ static bool read_bindings(Config *next,toml_datum_t root)
             next->bindings[next->count - 1].column = item.colno;
         }
     }
+    size_t freecamera=(size_t)action_index("freecamera");
+    for (size_t i=0; i<next->count; ++i) {
+        Binding *a=&next->bindings[i];
+        if (a->action!=freecamera || a->line) continue;
+        /* An existing explicit binding takes precedence over the new default. */
+        for (size_t j=0; j<next->count; ++j) {
+            Binding *b=&next->bindings[j];
+            if (b->line && same_key(&a->trigger,&b->trigger)) {
+                *a=next->bindings[--next->count];
+                break;
+            }
+        }
+        break;
+    }
     for (size_t i = 0; i < next->count; ++i) {
         for (size_t j = 0; j < i; ++j) {
             Binding *a = &next->bindings[i], *b = &next->bindings[j];
             /* Configs predating these actions could also bind G or H. */
             if ((!a->line && !strncmp(actions[a->action],"placement_",10)) ||
                 (!b->line && !strncmp(actions[b->action],"placement_",10))) continue;
-            if (a->trigger.key == b->trigger.key &&
-                a->trigger.character == b->trigger.character &&
-                a->trigger.mods == b->trigger.mods)
+            bool conflict = a->action==freecamera || b->action==freecamera ?
+                same_key(&a->trigger,&b->trigger) :
+                (a->trigger.key==b->trigger.key && a->trigger.character==b->trigger.character &&
+                 a->trigger.mods==b->trigger.mods);
+            if (conflict)
                 return fail("%s:%d:%d: keys.world: '%s' is bound to both %s and %s",
                             config_path, a->line ? a->line : b->line,
                             a->line ? a->column : b->column, a->trigger.text,
@@ -342,8 +383,7 @@ void app_input_frame(void)
 static bool match(const Trigger *t,bool held)
 {
     if (held) {
-        int key=t->key;
-        if (!key && (isalnum(t->character) || strchr("[];',./`-=\\",t->character))) key=toupper(t->character);
+        int key=physical_key(t);
         if (key<=0 || key>=KEY_COUNT || !physical.down[key]) return false;
         return (physical.mods&t->mods)==t->mods;
     }
